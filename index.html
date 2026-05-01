@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Stock Visualizer</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0;}
+    body{font-family:sans-serif;background:#f5f5f5;padding:2rem;}
+    .container{max-width:960px;margin:0 auto;}
+    h1{font-size:24px;font-weight:600;margin-bottom:4px;}
+    .sub{font-size:14px;color:#666;margin-bottom:1.5rem;}
+    .search-row{display:flex;gap:8px;margin-bottom:1rem;flex-wrap:wrap;}
+    .search-row input{flex:1;min-width:140px;padding:9px 14px;border:1px solid #ddd;border-radius:8px;font-size:13px;}
+    .search-row select{padding:9px 14px;border:1px solid #ddd;border-radius:8px;font-size:13px;background:white;}
+    .btn{padding:9px 20px;background:#378ADD;color:white;border:none;border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;}
+    .btn:hover{background:#185FA5;}
+    .btn-outline{background:white;color:#378ADD;border:1px solid #378ADD;}
+    .btn-outline:hover{background:#E6F1FB;}
+    .quick-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:1.5rem;}
+    .chip{font-size:12px;padding:4px 12px;border:1px solid #ddd;border-radius:99px;cursor:pointer;background:white;color:#555;}
+    .chip:hover{border-color:#378ADD;color:#378ADD;}
+    .stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:1.5rem;}
+    .stat-box{background:white;border-radius:12px;padding:1rem;border:1px solid #e5e5e5;text-align:center;}
+    .stat-val{font-size:18px;font-weight:600;color:#222;}
+    .stat-label{font-size:11px;color:#888;margin-top:3px;}
+    .green{color:#22a06b!important;} .red{color:#E24B4A!important;}
+    .card{background:white;border-radius:12px;padding:1.25rem;border:1px solid #e5e5e5;margin-bottom:1rem;}
+    .card h2{font-size:14px;font-weight:600;margin-bottom:1rem;color:#333;}
+    .card img{width:100%;border-radius:8px;}
+    .tab-row{display:flex;gap:6px;margin-bottom:1rem;}
+    .tab{padding:6px 16px;border:1px solid #ddd;border-radius:99px;font-size:13px;cursor:pointer;background:white;color:#555;}
+    .tab.active{background:#378ADD;color:white;border-color:#378ADD;}
+    .section{display:none;} .section.active{display:block;}
+    .compare-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:1rem;}
+    .compare-row input{flex:1;min-width:120px;padding:9px 14px;border:1px solid #ddd;border-radius:8px;font-size:13px;}
+    .return-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:1rem;}
+    .return-box{background:#f8f9ff;border-radius:8px;padding:1rem;text-align:center;}
+    .return-val{font-size:22px;font-weight:600;}
+    .return-label{font-size:12px;color:#888;margin-top:4px;}
+    .loading{text-align:center;color:#aaa;font-size:13px;padding:2rem;}
+    .error-box{background:#FCEBEB;color:#A32D2D;border-radius:8px;padding:10px 14px;font-size:13px;margin-bottom:1rem;display:none;}
+    .stock-name{font-size:13px;color:#666;margin-bottom:1rem;}
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>📈 Stock Visualizer</h1>
+  <p class="sub">Live stock data — Indian (NSE) and US markets</p>
+
+  <!-- Tabs -->
+  <div class="tab-row">
+    <button class="tab active" onclick="showTab('single',this)">Single Stock</button>
+    <button class="tab" onclick="showTab('compare',this)">Compare Stocks</button>
+  </div>
+
+  <!-- Single stock -->
+  <div class="section active" id="single">
+    <div class="search-row">
+      <input id="symbol" placeholder="e.g. RELIANCE.NS, TCS.NS, INFY.NS, AAPL" value="RELIANCE.NS"/>
+      <select id="period">
+        <option value="1mo">1 Month</option>
+        <option value="3mo" selected>3 Months</option>
+        <option value="6mo">6 Months</option>
+        <option value="1y">1 Year</option>
+        <option value="2y">2 Years</option>
+      </select>
+      <button class="btn" onclick="loadStock()">Search</button>
+    </div>
+
+    <div class="quick-chips">
+      <span style="font-size:12px;color:#888;padding:4px 0;">Quick pick:</span>
+      <span class="chip" onclick="quickSearch('RELIANCE.NS')">Reliance</span>
+      <span class="chip" onclick="quickSearch('TCS.NS')">TCS</span>
+      <span class="chip" onclick="quickSearch('INFY.NS')">Infosys</span>
+      <span class="chip" onclick="quickSearch('HDFCBANK.NS')">HDFC Bank</span>
+      <span class="chip" onclick="quickSearch('WIPRO.NS')">Wipro</span>
+      <span class="chip" onclick="quickSearch('AAPL')">Apple</span>
+      <span class="chip" onclick="quickSearch('GOOGL')">Google</span>
+      <span class="chip" onclick="quickSearch('TSLA')">Tesla</span>
+    </div>
+
+    <div class="error-box" id="errorBox"></div>
+    <div id="stockResult"></div>
+  </div>
+
+  <!-- Compare stocks -->
+  <div class="section" id="compare">
+    <div class="compare-row">
+      <input id="s1" placeholder="Stock 1 e.g. RELIANCE.NS" value="RELIANCE.NS"/>
+      <input id="s2" placeholder="Stock 2 e.g. TCS.NS" value="TCS.NS"/>
+      <select id="cperiod">
+        <option value="1mo">1 Month</option>
+        <option value="3mo" selected>3 Months</option>
+        <option value="6mo">6 Months</option>
+        <option value="1y">1 Year</option>
+      </select>
+      <button class="btn" onclick="compareStocks()">Compare</button>
+    </div>
+    <div id="compareResult"><div class="loading">Enter two stock symbols and click Compare</div></div>
+  </div>
+</div>
+
+<script>
+  const API = "http://localhost:5000";
+
+  function showTab(id, btn) {
+    document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+    document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById(id).classList.add("active");
+  }
+
+  function quickSearch(sym) {
+    document.getElementById("symbol").value = sym;
+    loadStock();
+  }
+
+  async function loadStock() {
+    const symbol = document.getElementById("symbol").value.trim().toUpperCase();
+    const period = document.getElementById("period").value;
+    const eb     = document.getElementById("errorBox");
+    eb.style.display = "none";
+    document.getElementById("stockResult").innerHTML = '<div class="loading">Fetching live data...</div>';
+
+    const res  = await fetch(`${API}/stock?symbol=${symbol}&period=${period}`);
+    const data = await res.json();
+
+    if (data.error) {
+      eb.textContent = data.error;
+      eb.style.display = "block";
+      document.getElementById("stockResult").innerHTML = "";
+      return;
+    }
+
+    const isUp    = data.change >= 0;
+    const color   = isUp ? "#22a06b" : "#E24B4A";
+    const arrow   = isUp ? "▲" : "▼";
+
+    document.getElementById("stockResult").innerHTML = `
+      <p class="stock-name">${data.name}</p>
+      <div class="stat-grid">
+        <div class="stat-box">
+          <div class="stat-val">₹${data.current_price.toLocaleString()}</div>
+          <div class="stat-label">Current Price</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" style="color:${color};">${arrow} ${Math.abs(data.change)} (${Math.abs(data.change_pct)}%)</div>
+          <div class="stat-label">Today's Change</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val">₹${data.open.toLocaleString()}</div>
+          <div class="stat-label">Open</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" class="green">₹${data.high.toLocaleString()}</div>
+          <div class="stat-label">Day High</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" class="red">₹${data.low.toLocaleString()}</div>
+          <div class="stat-label">Day Low</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" style="font-size:14px;">${(data.volume/1e6).toFixed(2)}M</div>
+          <div class="stat-label">Volume</div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Price History</h2>
+        <img src="data:image/png;base64,${data.price_chart}"/>
+      </div>
+      <div class="card">
+        <h2>Moving Averages (MA20 & MA50)</h2>
+        <img src="data:image/png;base64,${data.ma_chart}"/>
+      </div>
+      <div class="card">
+        <h2>Volume</h2>
+        <img src="data:image/png;base64,${data.volume_chart}"/>
+      </div>
+    `;
+  }
+
+  async function compareStocks() {
+    const s1     = document.getElementById("s1").value.trim().toUpperCase();
+    const s2     = document.getElementById("s2").value.trim().toUpperCase();
+    const period = document.getElementById("cperiod").value;
+    document.getElementById("compareResult").innerHTML = '<div class="loading">Fetching and comparing...</div>';
+
+    const res  = await fetch(`${API}/compare?s1=${s1}&s2=${s2}&period=${period}`);
+    const data = await res.json();
+
+    if (data.error) {
+      document.getElementById("compareResult").innerHTML = `<div class="error-box" style="display:block;">${data.error}</div>`;
+      return;
+    }
+
+    const c1 = data.s1_return >= 0 ? "#22a06b" : "#E24B4A";
+    const c2 = data.s2_return >= 0 ? "#22a06b" : "#E24B4A";
+
+    document.getElementById("compareResult").innerHTML = `
+      <div class="card">
+        <h2>${s1} vs ${s2} — Normalised Performance</h2>
+        <img src="data:image/png;base64,${data.chart}"/>
+        <div class="return-grid">
+          <div class="return-box">
+            <div class="return-val" style="color:${c1};">${data.s1_return >= 0 ? "+" : ""}${data.s1_return}%</div>
+            <div class="return-label">${s1} return</div>
+          </div>
+          <div class="return-box">
+            <div class="return-val" style="color:${c2};">${data.s2_return >= 0 ? "+" : ""}${data.s2_return}%</div>
+            <div class="return-label">${s2} return</div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  // load Reliance on start
+  loadStock();
+</script>
+</body>
+</html>
